@@ -19,3 +19,23 @@ module.exports = {
     },
   },
 };
+
+
+module.exports = {
+  solidity: {
+    version: "0.8.28",
+    settings: {
+      modelChecker: {
+        engine: "chc", // Constrained Horn Clauses (paling disarankan)
+        targets: [
+          "assert",
+          "underflow",
+          "overflow",
+          "divByZero",
+          "outOfBounds"
+        ],
+        timeout: 20000 // Batas waktu verifikasi dalam milidetik
+      }
+    }
+  }
+};
