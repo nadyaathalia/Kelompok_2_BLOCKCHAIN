@@ -22,6 +22,247 @@ st.set_page_config(
     layout="wide"
 )
 
+# =====================================================
+# PALETTE THEME
+# =====================================================
+
+st.markdown("""
+<style>
+:root {
+    --navy: #00105B;
+    --indigo: #6061B6;
+    --lavender: #C9B5E0;
+    --cream: #FCF9EC;
+    --muted: #656783;
+}
+
+.stApp {
+    background: linear-gradient(
+        135deg,
+        #FCF9EC 0%,
+        #F7F4FA 52%,
+        #EFEDFA 100%
+    );
+    color: var(--navy);
+}
+
+.block-container {
+    padding-top: 2.25rem;
+    padding-bottom: 2.5rem;
+    max-width: 1450px;
+}
+
+[data-testid="stSidebar"] {
+    background: linear-gradient(
+        180deg,
+        #00105B 0%,
+        #30347F 55%,
+        #6061B6 100%
+    );
+}
+
+[data-testid="stSidebar"] * {
+    color: var(--cream) !important;
+}
+
+[data-testid="stSidebar"] [data-testid="stRadio"] label {
+    background: rgba(252, 249, 236, 0.08);
+    border: 1px solid rgba(201, 181, 224, 0.16);
+    border-radius: 11px;
+    padding: 9px 12px;
+    margin-bottom: 6px;
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+[data-testid="stSidebar"] [data-testid="stRadio"] label:hover {
+    background: rgba(201, 181, 224, 0.2);
+    border-color: rgba(201, 181, 224, 0.45);
+}
+
+.header-container {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(
+        120deg,
+        #00105B 0%,
+        #6061B6 62%,
+        #30347F 100%
+    );
+    padding: 42px 30px;
+    border: 1px solid rgba(201, 181, 224, 0.4);
+    border-radius: 22px;
+    margin-bottom: 30px;
+    text-align: center;
+    box-shadow: 0 16px 38px rgba(0, 16, 91, 0.18);
+}
+
+.header-container::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at 12% 8%, rgba(201, 181, 224, 0.24), transparent 34%),
+        radial-gradient(circle at 90% 100%, rgba(252, 249, 236, 0.12), transparent 32%);
+}
+
+.header-container h1 {
+    position: relative;
+    color: var(--cream) !important;
+    font-size: clamp(30px, 4vw, 40px) !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.035em;
+    margin: 0 0 10px;
+}
+
+.header-container p {
+    position: relative;
+    color: rgba(252, 249, 236, 0.86) !important;
+    font-size: 15px !important;
+    margin: 5px 0;
+}
+
+h1, h2, h3 {
+    color: var(--navy) !important;
+    font-weight: 750 !important;
+}
+
+p, label {
+    color: #252A55;
+}
+
+[data-testid="stMetric"] {
+    background: rgba(252, 249, 236, 0.92);
+    border: 1px solid rgba(96, 97, 182, 0.2);
+    padding: 18px;
+    border-radius: 16px;
+    box-shadow: 0 6px 20px rgba(0, 16, 91, 0.06);
+}
+
+[data-testid="stMetricLabel"] {
+    color: var(--muted) !important;
+}
+
+[data-testid="stMetricValue"] {
+    color: var(--indigo) !important;
+    font-weight: 800 !important;
+}
+
+[data-testid="stVerticalBlockBorderWrapper"] {
+    background: rgba(252, 249, 236, 0.94);
+    border: 1px solid rgba(96, 97, 182, 0.2);
+    border-radius: 18px;
+    box-shadow: 0 8px 24px rgba(0, 16, 91, 0.055);
+}
+
+.stButton > button {
+    background: linear-gradient(
+        110deg,
+        #00105B,
+        #6061B6
+    );
+    color: var(--cream) !important;
+    border: none;
+    border-radius: 11px;
+    font-weight: 650;
+    padding: 10px 18px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.stButton > button * {
+    color: var(--cream) !important;
+}
+
+.stButton > button:hover {
+    filter: brightness(1.12);
+    box-shadow: 0 7px 18px rgba(0, 16, 91, 0.2);
+    transform: translateY(-1px);
+}
+
+.stButton > button:focus-visible {
+    outline: 3px solid var(--lavender);
+    outline-offset: 2px;
+}
+
+.stTextInput input,
+.stSelectbox [data-baseweb="select"],
+.stNumberInput input {
+    border-radius: 10px !important;
+    border-color: rgba(96, 97, 182, 0.38) !important;
+    background-color: var(--cream) !important;
+    color: var(--navy) !important;
+}
+
+.stTextInput input:focus,
+.stNumberInput input:focus {
+    border-color: var(--indigo) !important;
+    box-shadow: 0 0 0 2px rgba(96, 97, 182, 0.18);
+}
+
+[data-testid="stDataFrame"] {
+    border: 1px solid rgba(96, 97, 182, 0.24);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+[data-testid="stAlert"] {
+    border-radius: 12px;
+}
+
+.stProgress > div > div > div {
+    background: linear-gradient(
+        90deg,
+        #6061B6,
+        #00105B
+    );
+}
+
+hr {
+    border-color: rgba(96, 97, 182, 0.22);
+}
+
+.candidate-number {
+    background: linear-gradient(
+        100deg,
+        #00105B,
+        #6061B6
+    );
+    color: var(--cream);
+    text-align: center;
+    font-weight: 800;
+    padding: 10px;
+    border-radius: 11px;
+    margin-bottom: 15px;
+    letter-spacing: 1px;
+}
+
+.stRadio label {
+    color: var(--navy) !important;
+}
+
+.stCaption {
+    color: var(--muted) !important;
+}
+
+footer {
+    visibility: hidden;
+}
+
+@media (max-width: 640px) {
+    .block-container {
+        padding-top: 1.25rem;
+        padding-bottom: 1.5rem;
+    }
+
+    .header-container {
+        padding: 30px 18px;
+        border-radius: 18px;
+    }
+}
+
+</style>
+""", unsafe_allow_html=True)
+
 NAMA_KAMPUS = "Universitas Islam Negeri Siber Syekh Nurjati Cirebon"
 
 TOTAL_PEMILIH = 100  # Angka simulasi
@@ -92,41 +333,66 @@ WALLET_COMPONENT_HTML = """
 
 WALLET_COMPONENT_CSS = """
 .evm-wallet {
-  font-family: sans-serif;
-  padding: 0.25rem 0;
+    font-family: sans-serif;
+    padding: 12px 0;
 }
+
 .evm-wallet button {
-  width: 100%;
-  min-height: 2.5rem;
-  border: 0;
-  border-radius: 0.5rem;
-  padding: 0.55rem 0.8rem;
-  background: #f6851b;
-  color: #fff;
-  font-weight: 700;
-  cursor: pointer;
+    width: 100%;
+    min-height: 2.7rem;
+    border: 0;
+    border-radius: 10px;
+    padding: 0.7rem;
+    background: linear-gradient(110deg, #00105B, #6061B6);
+    color: #FCF9EC;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.2s;
 }
+
+.evm-wallet button:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+}
+
 .evm-wallet button:disabled {
-  cursor: wait;
-  opacity: 0.65;
+    cursor: wait;
+    opacity: 0.65;
 }
+
 .evm-wallet label {
-  display: block;
-  margin: 0.75rem 0 0.3rem;
-  font-weight: 600;
+    display: block;
+    margin: 0.75rem 0 0.3rem;
+    color: #00105B;
+    font-weight: 650;
 }
-.evm-wallet input, .evm-wallet select {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 2.4rem;
-  padding: 0.4rem;
+
+.evm-wallet input,
+.evm-wallet select {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0.5rem;
+    border: 1px solid rgba(96, 97, 182, 0.38);
+    border-radius: 9px;
+    background: #FCF9EC;
+    color: #00105B;
 }
+
 .evm-wallet .evm-action {
-  margin-top: 0.75rem;
+    margin-top: 0.9rem;
 }
+
+.evm-wallet .evm-connect {
+    background: linear-gradient(110deg, #6061B6, #00105B);
+}
+
 .evm-wallet .evm-status {
-  overflow-wrap: anywhere;
-  margin-bottom: 0;
+    overflow-wrap: anywhere;
+    margin-bottom: 0;
+    color: #656783;
+    font-size: 13px;
+    line-height: 1.6;
 }
 """
 
@@ -419,43 +685,14 @@ def render_evm_wallet(mode, key, voter_id="", candidate=""):
 
 
 
-# =====================================================
-# CSS / DESAIN UI
-# =====================================================
-
 st.markdown("""
-<style>
-.header-container {
-    background: linear-gradient(135deg, #111827, #1e293b);
-    padding: 30px;
-    border-radius: 16px;
-    margin-bottom: 25px;
-    text-align: center;
-}
-
-.header-container h1 {
-    color: #ffffff !important;
-    font-size: 32px !important;
-    font-weight: 800 !important;
-    margin-bottom: 12px;
-}
-
-.header-container p {
-    color: #cbd5e1 !important;
-    font-size: 15px !important;
-    margin: 5px 0;
-}
-</style>
-
 <div class="header-container">
-    <h1>🗳️ E-Voting UINSSC</h1>
-    <p>Universitas Islam Negeri Siber Syekh Nurjati Cirebon</p>
-    <p>Sistem Pemungutan Suara Berbasis Blockchain</p>
+<div style="font-size: 42px; margin-bottom: 10px;">🗳️</div>
+<h1>E-Voting UINSSC</h1>
+<p>Universitas Islam Negeri Siber Syekh Nurjati Cirebon</p>
+<p>Secure • Transparent • Blockchain Based Voting System</p>
 </div>
 """, unsafe_allow_html=True)
-# =====================================================
-# INISIALISASI BLOCKCHAIN
-# =====================================================
 
 if "blockchain" not in st.session_state:
     st.session_state.blockchain = Blockchain()
@@ -467,10 +704,7 @@ blockchain = st.session_state.blockchain
 votes = blockchain.chain[1:]
 
 
-# =====================================================
-# FUNGSI SISTEM
-# =====================================================
-
+ 
 def sudah_memilih(id_pemilih):
 
     return any(
@@ -862,7 +1096,8 @@ elif halaman == "Candidate List":
                     st.markdown(
                         """
                         <div style="
-                            background:#e6f4ed;
+                                background:#FCF9EC;
+                                border:1px solid rgba(96,97,182,0.22);
                             border-radius:12px;
                             padding:35px;
                             text-align:center;
@@ -1029,14 +1264,16 @@ elif halaman == "Voting Results":
                 y="Jumlah Suara",
                 color="Kandidat",
                 text="Jumlah Suara",
-                title="Perolehan Suara On-chain"
+                title="Perolehan Suara On-chain",
+                color_discrete_sequence=["#00105B", "#6061B6", "#C9B5E0"]
             )
             fig.update_layout(
                 showlegend=False,
-                plot_bgcolor="white",
-                paper_bgcolor="white",
+                plot_bgcolor="#FCF9EC",
+                paper_bgcolor="#FCF9EC",
                 yaxis_title="Jumlah Suara",
-                xaxis_title="Kandidat"
+                xaxis_title="Kandidat",
+                font_color="#00105B"
             )
             st.plotly_chart(fig, use_container_width=True)
         else:
