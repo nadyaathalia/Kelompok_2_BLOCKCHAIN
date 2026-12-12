@@ -1,6 +1,6 @@
 .env
 .env.*
-E-VOTING/.streamlit/secrets.toml
+E-VOTING/.streamlit
 __pycache__/
 *.py[cod]
 venv/
