@@ -1,2 +1,7 @@
 streamlit>=1.57
 plotly>=5.0
+streamlit
+plotly
+python-dotenv
+web3
+
