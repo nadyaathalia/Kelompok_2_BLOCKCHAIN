@@ -1,12 +1,14 @@
-
 from collections import Counter
 import json
 from pathlib import Path
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 import plotly.express as px
 import streamlit as st
+import os
+from dotenv import load_dotenv
+
 
 from blockchain import Blockchain
 
@@ -140,6 +142,24 @@ h1, h2, h3 {
 
 p, label {
     color: #252A55;
+}
+
+[data-testid="stAlert"] {
+    background: linear-gradient(120deg, #00105B 0%, #30347F 100%) !important;
+    border: 1px solid rgba(201, 181, 224, 0.45) !important;
+    border-radius: 14px;
+}
+
+
+[data-testid="stAlert"] * {
+    color: #FCF9EC !important;
+}
+
+[data-testid="stAlert"] code {
+    background: rgba(252, 249, 236, 0.14) !important;
+    color: #FCF9EC !important;
+    padding: 2px 6px;
+    border-radius: 6px;
 }
 
 [data-testid="stCaptionContainer"] {
@@ -388,6 +408,26 @@ DEPLOYMENT = json.loads(DEPLOYMENT_PATH.read_text(encoding="utf-8"))
 CONTRACT_ADDRESS = DEPLOYMENT["address"]
 CONTRACT_CHAIN_ID = int(DEPLOYMENT["chainId"])
 
+load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=True)
+load_dotenv(Path(__file__).resolve().parent / ".env", override=True)
+
+def get_evm_rpc_url() -> str:
+    if CONTRACT_CHAIN_ID != 11155111:
+        return "http://127.0.0.1:8545"
+
+    secret_url = ""
+    try:
+        if "SEPOLIA_RPC_URL" in st.secrets:
+            secret_url = str(st.secrets["SEPOLIA_RPC_URL"])
+    except Exception:
+        secret_url = ""
+
+    env_url = os.getenv("SEPOLIA_RPC_URL", "")
+    return (secret_url or env_url or "").strip()
+
+
+EVM_RPC_URL = get_evm_rpc_url()
+
 if "role" not in st.session_state:
     st.session_state.role = None
 
@@ -587,11 +627,13 @@ export default function(component) {
         if (error.code !== 4902) {
           throw error;
         }
+        const isSepolia = Number(data.chain_id) === 11155111;
         await request("wallet_addEthereumChain", [{
           chainId: expectedChainId,
-          chainName: "Hardhat Localhost",
+          chainName: isSepolia ? "Sepolia" : "Hardhat Localhost",
           nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
-          rpcUrls: ["http://127.0.0.1:8545"]
+          rpcUrls: isSepolia && data.rpc_url ? [data.rpc_url] : ["http://127.0.0.1:8545"],
+          ...(isSepolia ? { blockExplorerUrls: ["https://sepolia.etherscan.io"] } : {})
         }]);
         await request("wallet_switchEthereumChain", [{ chainId: expectedChainId }]);
       }
@@ -703,7 +745,7 @@ export default function(component) {
           setStatus("ID tidak terdaftar pada smart contract.");
         } else if (voter.voted) {
           setStateValue("tx_hash", "");
-          setStatus(`Sudah memilih on-chain. Kandidat: ${voter.candidate}. NFT #${voter.tokenId}.`);
+          setStatus(`Sudah memilih on-chain. NFT #${voter.tokenId}.`);
         } else {
           setStateValue("tx_hash", "");
           setStatus("Terdaftar, tetapi belum memilih on-chain.");
@@ -740,12 +782,14 @@ def render_evm_wallet(mode, key, voter_id="", candidate=""):
         "mode": mode,
         "contract_address": CONTRACT_ADDRESS,
         "chain_id": CONTRACT_CHAIN_ID,
+        "rpc_url": EVM_RPC_URL,
         "candidates": NAMA_KANDIDAT,
         "account": defaults["account"],
         "status": defaults["status"],
         "voter_id": voter_id or defaults["voter_id"],
         "candidate": candidate or defaults["candidate"]
     }
+
     result = evm_wallet_component(
         data=data,
         default=defaults,
@@ -803,67 +847,260 @@ class EVMRPCError(Exception):
     pass
 
 
-def hitung_suara_onchain():
+def _keccak256(data: bytes) -> bytes:
+    """Keccak-256 standar Ethereum (bukan NIST SHA3-256)."""
+    try:
+        from eth_utils import keccak
+        return keccak(data)
+    except ImportError:
+        pass
 
+    rc = [
+        0x0000000000000001, 0x0000000000008082, 0x800000000000808A,
+        0x8000000080008000, 0x000000000000808B, 0x0000000080000001,
+        0x8000000080008081, 0x8000000000008009, 0x000000000000008A,
+        0x0000000000000088, 0x0000000080008009, 0x000000008000000A,
+        0x000000008000808B, 0x000000000000008B, 0x0000000000008089,
+        0x0000000000008003, 0x0000000000008002, 0x0000000000000080,
+        0x000000000000800A, 0x800000008000000A, 0x8000000080008081,
+        0x8000000000008080, 0x0000000080000001, 0x8000000080008008,
+    ]
+    rot = [
+        [0, 36, 3, 41, 18],
+        [1, 44, 10, 45, 2],
+        [62, 6, 43, 15, 61],
+        [28, 55, 25, 21, 56],
+        [27, 20, 39, 8, 14],
+    ]
+    rate = 136
+    state = [[0] * 5 for _ in range(5)]
+
+    padded = bytearray(data)
+    padded.append(0x01)
+    while len(padded) % rate != rate - 1:
+        padded.append(0x00)
+    padded.append(0x80)
+
+    def rol64(val: int, n: int) -> int:
+        n %= 64
+        return ((val << n) | (val >> (64 - n))) & ((1 << 64) - 1)
+
+    for offset in range(0, len(padded), rate):
+        for i in range(17):
+            x = i % 5
+            y = i // 5
+            lane = int.from_bytes(padded[offset + i * 8:offset + (i + 1) * 8], "little")
+            state[x][y] ^= lane
+
+        for rnd in range(24):
+            c = [state[x][0] ^ state[x][1] ^ state[x][2] ^ state[x][3] ^ state[x][4] for x in range(5)]
+            d = [c[(x + 4) % 5] ^ rol64(c[(x + 1) % 5], 1) for x in range(5)]
+            for x in range(5):
+                for y in range(5):
+                    state[x][y] ^= d[x]
+            b = [[0] * 5 for _ in range(5)]
+            for x in range(5):
+                for y in range(5):
+                    b[y][(2 * x + 3 * y) % 5] = rol64(state[x][y], rot[x][y])
+            for x in range(5):
+                for y in range(5):
+                    state[x][y] = b[x][y] ^ ((~b[(x + 1) % 5][y]) & b[(x + 2) % 5][y])
+            state[0][0] ^= rc[rnd]
+
+    out = bytearray()
+    while len(out) < 32:
+        for i in range(17):
+            if len(out) >= 32:
+                break
+            x = i % 5
+            y = i // 5
+            out.extend(state[x][y].to_bytes(8, "little"))
+        if len(out) < 32:
+            for rnd in range(24):
+                c = [state[x][0] ^ state[x][1] ^ state[x][2] ^ state[x][3] ^ state[x][4] for x in range(5)]
+                d = [c[(x + 4) % 5] ^ rol64(c[(x + 1) % 5], 1) for x in range(5)]
+                for x in range(5):
+                    for y in range(5):
+                        state[x][y] ^= d[x]
+                b = [[0] * 5 for _ in range(5)]
+                for x in range(5):
+                    for y in range(5):
+                        b[y][(2 * x + 3 * y) % 5] = rol64(state[x][y], rot[x][y])
+                for x in range(5):
+                    for y in range(5):
+                        state[x][y] = b[x][y] ^ ((~b[(x + 1) % 5][y]) & b[(x + 2) % 5][y])
+                state[0][0] ^= rc[rnd]
+    return bytes(out[:32])
+
+
+def _function_selector(signature: str) -> str:
+    return "0x" + _keccak256(signature.encode("utf-8"))[:4].hex()
+
+
+def _encode_uint256_arg(value: int) -> str:
+    return int(value).to_bytes(32, "big").hex()
+
+
+def _encode_string_arg(value: str) -> str:
+    encoded = value.encode("utf-8")
+    offset = (32).to_bytes(32, "big")
+    length = len(encoded).to_bytes(32, "big")
+    padded_len = ((len(encoded) + 31) // 32) * 32
+    padded_data = encoded.ljust(padded_len, b"\x00")
+    return (offset + length + padded_data).hex()
+
+
+def _decode_uint256(hex_result: str) -> int:
+    clean = hex_result[2:] if hex_result.startswith("0x") else hex_result
+    if not clean or set(clean) == {"0"}:
+        return 0
+    return int(clean[:64], 16)
+
+
+def _decode_string_at_word_offset(data: bytes, word_offset: int) -> str:
+    if word_offset + 32 > len(data):
+        return ""
+    str_offset = int.from_bytes(data[word_offset:word_offset + 32], "big")
+    if str_offset + 32 > len(data):
+        return ""
+    str_len = int.from_bytes(data[str_offset:str_offset + 32], "big")
+    start = str_offset + 32
+    end = start + str_len
+    if end > len(data):
+        return ""
+    return data[start:end].decode("utf-8", errors="replace")
+
+
+def _decode_daftar_pemilih(hex_result: str) -> dict:
+    """Decode tuple Pemilih: (string idPemilih, string kandidat, string pemilihan, string location, bool sudahVoting, uint256 tokenId)."""
+    clean = hex_result[2:] if hex_result.startswith("0x") else hex_result
+    if not clean or set(clean) == {"0"}:
+        return {"id_pemilih": "", "kandidat": "", "sudah_voting": False, "token_id": 0}
+    data = bytes.fromhex(clean)
+    if len(data) < 6 * 32:
+        return {"id_pemilih": "", "kandidat": "", "sudah_voting": False, "token_id": 0}
+
+    id_pemilih = _decode_string_at_word_offset(data, 0)
+    kandidat = _decode_string_at_word_offset(data, 1 * 32)
+    sudah_voting = int.from_bytes(data[4 * 32:5 * 32], "big") != 0
+    token_id = int.from_bytes(data[5 * 32:6 * 32], "big")
+
+    return {
+        "id_pemilih": id_pemilih,
+        "kandidat": kandidat,
+        "sudah_voting": sudah_voting,
+        "token_id": token_id,
+    }
+
+
+def _rpc_post(rpc_url: str, method: str, params: list) -> dict:
     request_data = json.dumps({
         "jsonrpc": "2.0",
-        "method": "eth_getLogs",
-        "params": [{
-            "address": CONTRACT_ADDRESS,
-            "fromBlock": "0x0",
-            "toBlock": "latest",
-            "topics": [
-                "0x55073e5aae3ae81e4d5634220132a0aab9b2a4ccbcda83211ef0d9c476982517"
-            ]
-        }],
+        "method": method,
+        "params": params,
         "id": 1
     }).encode("utf-8")
+
     request = Request(
-        "http://127.0.0.1:8545",
+        rpc_url,
         data=request_data,
-        headers={"Content-Type": "application/json"},
+        headers={
+            "Content-Type": "application/json",
+            "User-Agent": "Mozilla/5.0"
+        },
         method="POST"
     )
 
     try:
-        with urlopen(request, timeout=10) as response:
-            rpc_response = json.loads(response.read().decode("utf-8"))
-    except (URLError, TimeoutError, json.JSONDecodeError) as error:
+        with urlopen(request, timeout=15) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except HTTPError as error:
+        detail = ""
+        try:
+            body = error.read().decode("utf-8", errors="ignore").strip()
+            if body:
+                parsed = json.loads(body)
+                detail = parsed.get("error", {}).get("message") or body[:180]
+        except Exception:
+            detail = ""
+        msg = f"HTTP {error.code}: {error.reason}" + (f" — {detail}" if detail else "")
         raise EVMRPCError(
-            "Tidak dapat membaca hasil on-chain. Pastikan node Hardhat "
-            "berjalan di http://127.0.0.1:8545."
+            f"Tidak dapat membaca hasil on-chain dari {rpc_url} ({msg}). "
+            "Pastikan RPC jaringan aktif dan dapat diakses."
+        ) from error
+    except (URLError, TimeoutError, json.JSONDecodeError, OSError) as error:
+        raise EVMRPCError(
+            f"Tidak dapat membaca hasil on-chain dari {rpc_url} ({error}). "
+            "Pastikan RPC jaringan aktif dan dapat diakses."
         ) from error
 
-    if "error" in rpc_response:
+
+def _eth_call_with_fallback(rpc_urls: list[str], contract_address: str, calldata: str) -> str:
+    last_error = None
+    for rpc_url in rpc_urls:
+        try:
+            res = _rpc_post(
+                rpc_url,
+                "eth_call",
+                [{
+                    "to": contract_address,
+                    "data": calldata if calldata.startswith("0x") else f"0x{calldata}"
+                }, "latest"]
+            )
+            if "error" in res or not isinstance(res.get("result"), str):
+                raise EVMRPCError(
+                    res.get("error", {}).get("message", "RPC error pada eth_call")
+                )
+            return res["result"]
+        except Exception as err:
+            last_error = err
+            continue
+    raise EVMRPCError(f"Semua endpoint RPC gagal pada eth_call: {last_error}")
+
+
+@st.cache_data(ttl=10, show_spinner=False)
+def _fetch_onchain_vote_totals(rpc_url: str, contract_address: str) -> dict[str, int]:
+    rpc_urls = [u.strip() for u in (rpc_url or "").split(",") if u.strip()]
+    if not rpc_urls:
         raise EVMRPCError(
-            f"Node EVM gagal membaca hasil: {rpc_response['error'].get('message', 'RPC error')}"
+            "SEPOLIA_RPC_URL belum diatur. Isi di file .env (lokal) atau Settings -> Secrets (Streamlit Cloud)."
         )
 
-    logs = rpc_response.get("result")
-    if not isinstance(logs, list):
-        raise EVMRPCError("Respons node EVM untuk hasil vote tidak valid.")
+    sel_jumlah_pemilih = _function_selector("jumlahPemilih()")
+    sel_list_id = _function_selector("listIdPemilih(uint256)")
+    sel_daftar_pemilih = _function_selector("daftarPemilih(string)")
+
+    raw_jumlah = _eth_call_with_fallback(rpc_urls, contract_address, sel_jumlah_pemilih)
+    jumlah_pemilih = _decode_uint256(raw_jumlah)
 
     totals = Counter()
-    for log in logs:
-        try:
-            event_data = bytes.fromhex(log["data"][2:])
-            candidate_offset = int.from_bytes(event_data[:32], "big")
-            candidate_length = int.from_bytes(
-                event_data[candidate_offset:candidate_offset + 32],
-                "big"
-            )
-            candidate_start = candidate_offset + 32
-            candidate_end = candidate_start + candidate_length
-            candidate = event_data[candidate_start:candidate_end].decode("utf-8")
-        except (KeyError, ValueError, UnicodeDecodeError, IndexError) as error:
-            raise EVMRPCError(
-                "Data event vote pada blockchain tidak dapat dibaca."
-            ) from error
+    for idx in range(jumlah_pemilih):
+        raw_id = _eth_call_with_fallback(
+            rpc_urls,
+            contract_address,
+            sel_list_id + _encode_uint256_arg(idx)
+        )
+        voter_id = _decode_string_at_word_offset(
+            bytes.fromhex(raw_id[2:] if raw_id.startswith("0x") else raw_id),
+            0
+        )
+        if not voter_id:
+            continue
 
-        totals[candidate] += 1
+        raw_pemilih = _eth_call_with_fallback(
+            rpc_urls,
+            contract_address,
+            sel_daftar_pemilih + _encode_string_arg(voter_id)
+        )
+        info = _decode_daftar_pemilih(raw_pemilih)
+        if info["sudah_voting"] and info["kandidat"]:
+            totals[info["kandidat"]] += 1
 
-    return totals
+    return dict(totals)
 
+
+def hitung_suara_onchain():
+    return Counter(_fetch_onchain_vote_totals(EVM_RPC_URL, CONTRACT_ADDRESS))
 
 def simpan_suara(id_pemilih, kandidat):
 
@@ -886,7 +1123,7 @@ if st.session_state.role is None:
         f"Smart contract: `{CONTRACT_ADDRESS}` · "
         f"Jaringan: {DEPLOYMENT['network']} (chain ID {CONTRACT_CHAIN_ID})"
     )
-    render_evm_wallet("connect", "evm_wallet")
+    render_evm_wallet("connect", "evm_wallet_landing")
 
     st.divider()
 
@@ -937,7 +1174,7 @@ with st.sidebar:
 
     st.caption("Prototype Akademik")
     st.caption(f"Role: {st.session_state.role}")
-    render_evm_wallet("connect", "evm_wallet")
+    render_evm_wallet("connect", "evm_wallet_sidebar")
 
     st.divider()
 
@@ -1276,9 +1513,9 @@ elif halaman == "Voting Page":
         "ID pemilih harus didaftarkan admin pada kontrak terlebih dahulu."
     )
     st.warning(
-        "Kontrak saat ini menyimpan ID pemilih dan kandidat secara publik "
-        "di blockchain dan tidak mengikat ID ke wallet tertentu. Jangan "
-        "gunakan untuk pemilu sungguhan atau yang membutuhkan kerahasiaan suara."
+        "Catatan Akademik: Aplikasi smart contract " \
+        "ini dirancang untuk mendemonstrasikan transparansi dan pencatatan suara di jaringan blockchain uji (Sepolia). " \
+        "Implementasi untuk pemilihan berskala produksi memerlukan mekanisme enkripsi suara dan verifikasi identitas terikat wallet (seperti zero-knowledge proof)."
     )
     render_evm_wallet(
         "vote",
@@ -1286,8 +1523,6 @@ elif halaman == "Voting Page":
         voter_id=id_pemilih,
         candidate=kandidat_dipilih
     )
-
-
 # =====================================================
 # HALAMAN 4 — VOTING RESULTS
 # =====================================================
@@ -1295,14 +1530,14 @@ elif halaman == "Voting Page":
 elif halaman == "Voting Results":
 
     st.subheader("📈 Voting Results")
-
     st.caption(
-        f"Hasil vote dari event smart contract `{CONTRACT_ADDRESS}` "
+        f"Hasil vote dari state smart contract `{CONTRACT_ADDRESS}` "
         f"pada chain ID {CONTRACT_CHAIN_ID}."
     )
 
-    st.button("Perbarui hasil on-chain", key="refresh_onchain_results")
-
+    if st.button("Perbarui hasil on-chain", key="refresh_onchain_results"):
+        _fetch_onchain_vote_totals.clear()
+        st.rerun()
     try:
         with st.spinner("Membaca hasil vote dari blockchain..."):
             totals_onchain = hitung_suara_onchain()

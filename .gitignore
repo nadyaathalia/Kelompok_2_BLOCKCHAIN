@@ -1,5 +1,13 @@
-node_modules
 .env
+.env.*
+.streamlit/secrets.toml
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+node_modules/
+cache/
+artifacts/build-info/
 
 # Hardhat files
 /cache

@@ -1,8 +1,10 @@
 {
   "contractName": "EVotingInventaris",
-  "address": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
-  "network": "localhost",
-  "chainId": 31337,
+  "address": "0xad6e9454Bd024B0d54252b59a5dF6ca8D2aD59e7",
+  "txHash": "0xd333b7e7593c89ea91ccf0bd00a0ec86f7c5d44458d3126dc30f5bab8c0b0c67",
+  "deployBlock": 12322100,
+  "network": "sepolia",
+  "chainId": 11155111,
   "abi": [
     {
       "type": "constructor",
