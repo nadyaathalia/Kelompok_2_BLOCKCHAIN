@@ -31,7 +31,6 @@ contract EVotingInventaris is ERC721URIStorage {
     error PemilihSudahVoting(string idPemilih);
     error PemilihTidakTerdaftar(string idPemilih);
     error AlamatTidakValid();
-    error AdminTidakBolehVoting();
 
     // ==============================
     // MAPPING & ARRAY
@@ -114,27 +113,49 @@ contract EVotingInventaris is ERC721URIStorage {
         string memory _kandidat,
         string memory _pemilihan,
         string memory _location
-    ) external returns (uint256) {
-
-        if (msg.sender == admin)
-            revert AdminTidakBolehVoting();
-            
+    )
+        external
+        returns (uint256)
+    {
         Pemilih storage p = daftarPemilih[_idPemilih];
 
-        if (bytes(p.idPemilih).length == 0)
+        if (bytes(p.idPemilih).length == 0) {
             revert PemilihTidakTerdaftar(_idPemilih);
+        }
 
-        if (p.sudahVoting)
+        if (p.sudahVoting) {
             revert PemilihSudahVoting(_idPemilih);
+        }
 
-        require(bytes(_kandidat).length > 0, "Kandidat kosong");
-        require(bytes(_pemilihan).length > 0, "Pemilihan kosong");
+        require(
+            bytes(_kandidat).length > 0,
+            "Kandidat kosong"
+        );
+
+        require(
+            bytes(_pemilihan).length > 0,
+            "Pemilihan kosong"
+        );
 
         // ==============================
-        // TOKEN ID
+        // MINT NFT SATU KALI
         // ==============================
         uint256 tokenId = nextTokenId;
         nextTokenId++;
+
+        _safeMint(msg.sender, tokenId);
+
+        // ==============================
+        // SET METADATA URI
+        // ==============================
+        string memory metadata = string(
+            abi.encodePacked(
+                "https://example.com/voter/",
+                _idPemilih
+            )
+        );
+
+        _setTokenURI(tokenId, metadata);
 
         // ==============================
         // UPDATE DATA VOTING
@@ -145,27 +166,6 @@ contract EVotingInventaris is ERC721URIStorage {
         p.sudahVoting = true;
         p.tokenId = tokenId;
 
-        // ==============================
-        // MINT NFT
-        // ==============================
-         _safeMint(msg.sender, tokenId);
-
-        // ==============================
-        // SET METADATA URI
-        // ==============================
-        string memory metadata = string(
-        abi.encodePacked(
-            "https://example.com/voter/",
-            _idPemilih
-        )
-    );
-
-        _setTokenURI(tokenId, metadata);
-
-        
-        // ==============================
-        // MENGIRIM EVENT
-        // ==============================
         emit VotingBerhasil(
             _idPemilih,
             _kandidat,

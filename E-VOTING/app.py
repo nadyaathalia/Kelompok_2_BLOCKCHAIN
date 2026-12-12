@@ -43,12 +43,13 @@ st.markdown("""
         #F7F4FA 52%,
         #EFEDFA 100%
     );
+    background-attachment: fixed;
     color: var(--navy);
 }
 
 .block-container {
-    padding-top: 2.25rem;
-    padding-bottom: 2.5rem;
+    padding-top: 1.8rem;
+    padding-bottom: 2.75rem;
     max-width: 1450px;
 }
 
@@ -77,6 +78,15 @@ st.markdown("""
 [data-testid="stSidebar"] [data-testid="stRadio"] label:hover {
     background: rgba(201, 181, 224, 0.2);
     border-color: rgba(201, 181, 224, 0.45);
+}
+
+[data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) {
+    background: rgba(201, 181, 224, 0.24);
+    border-color: rgba(252, 249, 236, 0.58);
+}
+
+[data-testid="stSidebar"] [data-testid="stRadio"] p {
+    color: var(--cream) !important;
 }
 
 .header-container {
@@ -125,18 +135,39 @@ st.markdown("""
 h1, h2, h3 {
     color: var(--navy) !important;
     font-weight: 750 !important;
+    letter-spacing: -0.02em;
 }
 
 p, label {
     color: #252A55;
 }
 
+[data-testid="stCaptionContainer"] {
+    color: var(--muted);
+}
+
 [data-testid="stMetric"] {
     background: rgba(252, 249, 236, 0.92);
     border: 1px solid rgba(96, 97, 182, 0.2);
+    border-top: 3px solid var(--indigo);
     padding: 18px;
     border-radius: 16px;
     box-shadow: 0 6px 20px rgba(0, 16, 91, 0.06);
+    min-height: 112px;
+}
+
+[data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+    gap: 0.9rem;
+}
+
+[data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) > [data-testid="stColumn"],
+[data-testid="stHorizontalBlock"]:has(.candidate-number) > [data-testid="stColumn"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    flex: none !important;
 }
 
 [data-testid="stMetricLabel"] {
@@ -153,6 +184,12 @@ p, label {
     border: 1px solid rgba(96, 97, 182, 0.2);
     border-radius: 18px;
     box-shadow: 0 8px 24px rgba(0, 16, 91, 0.055);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+[data-testid="stVerticalBlockBorderWrapper"]:hover {
+    border-color: rgba(96, 97, 182, 0.42);
+    box-shadow: 0 10px 28px rgba(0, 16, 91, 0.09);
 }
 
 .stButton > button {
@@ -179,6 +216,12 @@ p, label {
     transform: translateY(-1px);
 }
 
+.stButton > button:disabled {
+    filter: grayscale(0.25);
+    opacity: 0.65;
+    transform: none;
+}
+
 .stButton > button:focus-visible {
     outline: 3px solid var(--lavender);
     outline-offset: 2px;
@@ -191,6 +234,7 @@ p, label {
     border-color: rgba(96, 97, 182, 0.38) !important;
     background-color: var(--cream) !important;
     color: var(--navy) !important;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .stTextInput input:focus,
@@ -203,10 +247,22 @@ p, label {
     border: 1px solid rgba(96, 97, 182, 0.24);
     border-radius: 12px;
     overflow: hidden;
+    background: var(--cream);
 }
 
 [data-testid="stAlert"] {
-    border-radius: 12px;
+    border-radius: 14px;
+    box-shadow: 0 4px 14px rgba(0, 16, 91, 0.045);
+}
+
+[data-testid="stExpander"] {
+    border: 1px solid rgba(96, 97, 182, 0.24);
+    border-radius: 14px;
+    background: rgba(252, 249, 236, 0.76);
+}
+
+[data-testid="stExpander"] summary:hover {
+    color: var(--indigo);
 }
 
 .stProgress > div > div > div {
@@ -236,6 +292,23 @@ hr {
     letter-spacing: 1px;
 }
 
+.candidate-placeholder {
+    display: grid;
+    min-height: 180px;
+    place-items: center;
+    background: linear-gradient(135deg, #FCF9EC, #F0EAF7);
+    border: 1px solid rgba(96, 97, 182, 0.22);
+    border-radius: 14px;
+    margin-bottom: 1rem;
+    font-size: 52px;
+}
+
+[data-testid="stHorizontalBlock"]:has(.candidate-number) {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+    gap: 1.1rem;
+}
+
 .stRadio label {
     color: var(--navy) !important;
 }
@@ -257,6 +330,11 @@ footer {
     .header-container {
         padding: 30px 18px;
         border-radius: 18px;
+    }
+
+    [data-testid="stMetric"] {
+        min-height: auto;
+        padding: 14px;
     }
 }
 
@@ -1095,15 +1173,7 @@ elif halaman == "Candidate List":
 
                     st.markdown(
                         """
-                        <div style="
-                                background:#FCF9EC;
-                                border:1px solid rgba(96,97,182,0.22);
-                            border-radius:12px;
-                            padding:35px;
-                            text-align:center;
-                            font-size:52px;">
-                            👤
-                        </div>
+<div class="candidate-placeholder">👤</div>
                         """,
                         unsafe_allow_html=True
                     )
