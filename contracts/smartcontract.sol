@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.28;
 
-/// #experimental SMTChecker
-pragma experimental SMTChecker;
 
 import "@openzeppelin/contracts/token/ERC721/extensions/ERC721URIStorage.sol";
+import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
-contract EVotingInventaris is ERC721URIStorage {
+contract EVotingInventaris is ERC721URIStorage, ReentrancyGuard {
 
-    address public admin;
+    address public immutable admin;
 
     uint256 private nextTokenId = 1;
 
@@ -105,9 +104,11 @@ contract EVotingInventaris is ERC721URIStorage {
         emit PemilihDitambahkan(_idPemilih);
     }
 
+    
     // ==============================
     // CAST VOTE + MINT NFT
     // ==============================
+
     function castVote(
         string memory _idPemilih,
         string memory _kandidat,
@@ -115,6 +116,7 @@ contract EVotingInventaris is ERC721URIStorage {
         string memory _location
     )
         external
+        nonReentrant
         returns (uint256)
     {
         Pemilih storage p = daftarPemilih[_idPemilih];
@@ -143,6 +145,24 @@ contract EVotingInventaris is ERC721URIStorage {
         uint256 tokenId = nextTokenId;
         nextTokenId++;
 
+        // ==============================
+        // UPDATE DATA VOTING
+        // ==============================
+        p.kandidat = _kandidat;
+        p.pemilihan = _pemilihan;
+        p.location = _location;
+        p.sudahVoting = true;
+        p.tokenId = tokenId;
+
+        // ==============================
+        // INVARIANT CHECK
+        // ==============================
+        assert(p.sudahVoting);
+        assert(p.tokenId == tokenId);
+
+        // ==============================
+        // MINT NFT SETELAH UPDATE STATUS
+        // ==============================
         _safeMint(msg.sender, tokenId);
 
         // ==============================
@@ -158,14 +178,8 @@ contract EVotingInventaris is ERC721URIStorage {
         _setTokenURI(tokenId, metadata);
 
         // ==============================
-        // UPDATE DATA VOTING
+        // MENGIRIM EVENT
         // ==============================
-        p.kandidat = _kandidat;
-        p.pemilihan = _pemilihan;
-        p.location = _location;
-        p.sudahVoting = true;
-        p.tokenId = tokenId;
-
         emit VotingBerhasil(
             _idPemilih,
             _kandidat,
@@ -176,6 +190,8 @@ contract EVotingInventaris is ERC721URIStorage {
 
         return tokenId;
     }
+
+
 
     // ==============================
     // CEK PEMILIK NFT
